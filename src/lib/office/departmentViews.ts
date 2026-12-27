@@ -9,6 +9,7 @@ export type DepartmentPreferences = {
   version: 1;
   activeId: string;
   views: DepartmentView[];
+  syncBackend?: boolean;
 };
 
 export const ALL_DEPARTMENTS = "all";
@@ -30,7 +31,7 @@ export function parseDepartmentPreferences(raw: string | null): DepartmentPrefer
     }
     const views: DepartmentView[] = [];
     const seen = new Set([ALL_DEPARTMENTS]);
-    for (const item of input.views.slice(0, 50)) {
+    for (const item of input.views.slice(0, 100)) {
       if (!item || typeof item !== "object") continue;
       const { id, name, agentIds } = item as Record<string, unknown>;
       if (typeof id !== "string" || !id || seen.has(id) ||
@@ -47,10 +48,56 @@ export function parseDepartmentPreferences(raw: string | null): DepartmentPrefer
       activeId: typeof input.activeId === "string" && seen.has(input.activeId)
         ? input.activeId : ALL_DEPARTMENTS,
       views,
+      ...(input.syncBackend === true ? { syncBackend: true } : {}),
     };
   } catch {
     return emptyDepartmentPreferences();
   }
+}
+
+export const isBackendView = (id: string) => id.startsWith("backend:");
+
+/** Accept only the bounded, version-independent view data sent by the bridge. */
+export function parseBackendDepartmentViews(payload: unknown): DepartmentView[] | null {
+  if (!payload || typeof payload !== "object") return null;
+  const raw = (payload as Record<string, unknown>).views;
+  if (!Array.isArray(raw) || raw.length > 50) return null;
+  const result: DepartmentView[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (!item || typeof item !== "object") return null;
+    const { id, name, agentIds } = item as Record<string, unknown>;
+    if (typeof id !== "string" || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(id) ||
+        seen.has(id) || typeof name !== "string" || !name.trim() ||
+        !Array.isArray(agentIds) || agentIds.length > 500) return null;
+    seen.add(id);
+    result.push({
+      id: "backend:" + id,
+      name: name.trim().slice(0, 80),
+      agentIds: [...new Set(agentIds.filter((v): v is string => typeof v === "string" && !!v))],
+    });
+  }
+  return result;
+}
+
+export function mergeBackendDepartmentViews(
+  preferences: DepartmentPreferences,
+  backend: DepartmentView[],
+): DepartmentPreferences {
+  if (!preferences.syncBackend) return preferences;
+  const views = [...preferences.views.filter(view => !isBackendView(view.id)), ...backend];
+  const activeId = views.some(view => view.id === preferences.activeId)
+    ? preferences.activeId : ALL_DEPARTMENTS;
+  return { ...preferences, activeId, views };
+}
+
+export function setDepartmentBackendSync(
+  preferences: DepartmentPreferences,
+  enabled: boolean,
+): DepartmentPreferences {
+  if (enabled) return { ...preferences, syncBackend: true };
+  const views = preferences.views.filter(view => !isBackendView(view.id));
+  return { version: 1, views, activeId: isBackendView(preferences.activeId) ? ALL_DEPARTMENTS : preferences.activeId };
 }
 
 export function filterDepartmentAgents<T extends { id: string }>(
@@ -74,3 +121,4 @@ export function departmentStorageKey(gatewayUrl: string): string {
   }
   return "hermes3d:department-views:v1:" + encodeURIComponent(scope);
 }
+
