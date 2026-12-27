@@ -14,6 +14,7 @@
  */
 
 const { WebSocket } = require("ws");
+const { parseDepartmentFrame } = require("./office-departments");
 
 /** Where the dashboard fans published frames out to subscribers. */
 const HERMES_AGENT_EVENTS_PATH = "/api/events";
@@ -100,6 +101,7 @@ function createOfficeSpeechSubscriber(options) {
     token,
     channel = DEFAULT_CHANNEL,
     onTurn,
+    onDepartments,
     hostHeader = "",
     loopbackHostFallback = true,
     log = () => {},
@@ -145,6 +147,12 @@ function createOfficeSpeechSubscriber(options) {
 
     ws.on("message", (raw) => {
       const asText = Buffer.isBuffer(raw) ? raw.toString() : raw;
+      const departments = parseDepartmentFrame(asText);
+      if (departments) {
+        try { onDepartments?.(departments); }
+        catch { log("[office-speech] department handler failed"); }
+        return;
+      }
       const turn = parseTurnFrame(asText);
       if (!turn) {
         log("[office-speech] frame rejected by parser");
@@ -198,3 +206,4 @@ module.exports = {
   createOfficeSpeechSubscriber,
   parseTurnFrame,
 };
+
