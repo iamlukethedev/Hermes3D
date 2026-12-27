@@ -948,7 +948,7 @@ export function OfficeScreen({
   const runtimeSupportsRunLifecycle = supportsCapability("runtime-agent-events");
   const { state, dispatch, hydrateAgents, setError, setLoading } =
     useAgentStore();
-  const { preferences: departmentViews, update: updateDepartmentViews } =
+  const { preferences: departmentViews, update: updateDepartmentViews, receiveBackendViews } =
     useDepartmentViews(gatewayUrl);
   const [agentsLoaded, setAgentsLoaded] = useState(false);
   const [didAttemptGatewayConnect, setDidAttemptGatewayConnect] = useState(false);
@@ -2629,6 +2629,10 @@ export function OfficeScreen({
     );
     const unsubscribeEvent = client.onEvent((event) => {
       lastGatewayActivityAtRef.current = Date.now();
+      if (event.event === "office.departments") {
+        receiveBackendViews(event.payload);
+        return;
+      }
       setHermesLogEntries((previous) => {
         const next = [...previous, formatHermesEventLogEntry(event)];
         return next.slice(-MAX_HERMES_LOG_ENTRIES);
@@ -2696,6 +2700,7 @@ export function OfficeScreen({
     dispatch,
     loadAgents,
     refreshRecentTransportSessionHistory,
+    receiveBackendViews,
     requestAgentHistoryRefresh,
     status,
   ]);
@@ -5626,3 +5631,4 @@ export function OfficeScreen({
     </main>
   );
 }
+
