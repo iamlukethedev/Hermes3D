@@ -5,6 +5,9 @@ import {
   emptyDepartmentPreferences,
   filterDepartmentAgents,
   parseDepartmentPreferences,
+  parseBackendDepartmentViews,
+  mergeBackendDepartmentViews,
+  setDepartmentBackendSync,
   type DepartmentPreferences,
 } from "@/lib/office/departmentViews";
 
@@ -16,6 +19,21 @@ const preferences: DepartmentPreferences = {
 };
 
 describe("department views", () => {
+  it("only applies validated backend views after opting in", () => {
+    const backend = parseBackendDepartmentViews({
+      views: [{ id: "soc", name: "SOC", agentIds: ["a", "a"] }],
+    });
+    expect(backend).toEqual([{ id: "backend:soc", name: "SOC", agentIds: ["a"] }]);
+    expect(parseBackendDepartmentViews({ views: [{ id: "../bad" }] })).toBeNull();
+    if (!backend) throw new Error("Expected valid backend views");
+    expect(mergeBackendDepartmentViews(preferences, backend)).toEqual(preferences);
+    const enabled = setDepartmentBackendSync(preferences, true);
+    const merged = mergeBackendDepartmentViews(enabled, backend);
+    expect(merged.views).toHaveLength(2);
+    const disabled = setDepartmentBackendSync({ ...merged, activeId: "backend:soc" }, false);
+    expect(disabled.activeId).toBe(ALL_DEPARTMENTS);
+    expect(disabled.views).toEqual(preferences.views);
+  });
   it("defaults to all agents without changing the fleet", () => {
     expect(filterDepartmentAgents(agents, emptyDepartmentPreferences())).toEqual(agents);
     expect(filterDepartmentAgents(agents, preferences)).toEqual([agents[1]]);
@@ -45,3 +63,4 @@ describe("department views", () => {
       .not.toBe(departmentStorageKey("wss://example.com/gateway"));
   });
 });
+
