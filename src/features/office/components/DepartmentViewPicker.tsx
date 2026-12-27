@@ -3,6 +3,8 @@
 import { useState } from "react";
 import {
   ALL_DEPARTMENTS,
+  isBackendView,
+  setDepartmentBackendSync,
   type DepartmentPreferences,
   type DepartmentView,
 } from "@/lib/office/departmentViews";
@@ -119,10 +121,18 @@ export function DepartmentViewPicker({
       </div>
       {open && (
         <div className="pt-2">
+          <label className="mb-3 flex items-center gap-2">
+            <input type="checkbox" checked={!!preferences.syncBackend}
+              onChange={(event) => {
+                const enabled = event.target.checked;
+                update((previous) => setDepartmentBackendSync(previous, enabled));
+              }} />
+            Sync views from Hermes plugin
+          </label>
           <form onSubmit={(event) => {
             event.preventDefault();
             const trimmed = name.trim().slice(0, 80);
-            if (!trimmed || preferences.views.length >= 50 ||
+            if (!trimmed || preferences.views.filter(view => !isBackendView(view.id)).length >= 50 ||
                 preferences.views.some((view) => view.name.toLowerCase() === trimmed.toLowerCase())) {
               setError("Enter a unique name (up to 50 views).");
               return;
@@ -142,11 +152,15 @@ export function DepartmentViewPicker({
             <button type="submit" className="rounded border border-amber-700 px-2">Add</button>
           </form>
           {error && <p role="alert" className="mt-1 text-red-300">{error}</p>}
-          {selected && <EditView key={selected.id} view={selected}
+          {selected && !isBackendView(selected.id) && <EditView key={selected.id} view={selected}
             views={preferences.views} agents={agents} update={update} />}
+          {selected && isBackendView(selected.id) && (
+            <p className="mt-2 text-amber-200">Managed by the Hermes plugin.</p>
+          )}
           {!selected && <p className="mt-2 text-amber-200">Add or select a view to assign agents.</p>}
         </div>
       )}
     </aside>
   );
 }
+
