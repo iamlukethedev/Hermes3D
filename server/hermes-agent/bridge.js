@@ -19,6 +19,7 @@ const { randomUUID } = require("node:crypto");
 
 const { HermesAgentJsonRpcClient, redactUrl } = require("./jsonrpc-client");
 const { createOfficeSpeechSubscriber } = require("./office-speech");
+const { mapDepartmentViews } = require("./office-departments");
 const {
   KANBAN_TASK_ID_PREFIX,
   toHermes3dKanbanTaskRecord,
@@ -515,6 +516,9 @@ function createHermesAgentUpstream(options) {
       url,
       token,
       onTurn: handlePublishedTurn,
+      onDepartments: (frame) => {
+        emitEvent("office.departments", { views: mapDepartmentViews(frame, agentRoster) });
+      },
       log,
     });
   };
@@ -1017,3 +1021,4 @@ module.exports = {
   MAIN_SESSION_KEY,
   AGENT_ID,
 };
+

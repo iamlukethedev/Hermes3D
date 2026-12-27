@@ -1,0 +1,9 @@
+name: hermes3d-department-bridge
+version: 1.0.0
+description: Publish optional department view memberships to the local Hermes3D event bus.
+author: Hermes3D
+kind: standalone
+platforms:
+  - linux
+  - macos
+  - windows
