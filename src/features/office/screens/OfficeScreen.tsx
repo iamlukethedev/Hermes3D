@@ -68,6 +68,9 @@ import {
   type RemoteAgentChatMessage,
 } from "@/features/office/components/RemoteAgentChatPanel";
 import { useOfficeFloorRuntimePersistence } from "@/features/office/hooks/useOfficeFloorRuntimePersistence";
+import { useDepartmentViews } from "@/features/office/hooks/useDepartmentViews";
+import { DepartmentViewPicker } from "@/features/office/components/DepartmentViewPicker";
+import { ALL_DEPARTMENTS, filterDepartmentAgents } from "@/lib/office/departmentViews";
 import {
   type RuntimeAgentMessageMode,
 } from "@/lib/runtime/agentMessaging";
@@ -945,6 +948,8 @@ export function OfficeScreen({
   const runtimeSupportsRunLifecycle = supportsCapability("runtime-agent-events");
   const { state, dispatch, hydrateAgents, setError, setLoading } =
     useAgentStore();
+  const { preferences: departmentViews, update: updateDepartmentViews } =
+    useDepartmentViews(gatewayUrl);
   const [agentsLoaded, setAgentsLoaded] = useState(false);
   const [didAttemptGatewayConnect, setDidAttemptGatewayConnect] = useState(false);
   const [showDelayedGatewayLoadingOverlay, setShowDelayedGatewayLoadingOverlay] =
@@ -4120,9 +4125,13 @@ export function OfficeScreen({
   const focusedRemoteChatState = focusedRemoteChatTarget
     ? (remoteChatByAgentId[focusedRemoteChatTarget.id] ?? EMPTY_REMOTE_CHAT_SESSION)
     : null;
-  const allVisibleAgents = useMemo(
+  const allOfficeAgents = useMemo(
     () => [...officeAgents, ...remoteOfficeAgents],
     [officeAgents, remoteOfficeAgents],
+  );
+  const allVisibleAgents = useMemo(
+    () => filterDepartmentAgents(allOfficeAgents, departmentViews),
+    [allOfficeAgents, departmentViews],
   );
   const remoteOfficeVisible =
     remoteOfficeEnabled &&
@@ -4463,6 +4472,10 @@ export function OfficeScreen({
 
   return (
     <main className="relative h-full w-full overflow-hidden bg-black">
+      {officeSceneReady && (
+        <DepartmentViewPicker preferences={departmentViews} agents={allOfficeAgents}
+          update={updateDepartmentViews} />
+      )}
       {showGatewayLoadingOverlay ? (
         <div
           className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-[#120a05]/76"
@@ -4579,7 +4592,8 @@ export function OfficeScreen({
         ) : (
         <RetroOffice3D
           agents={allVisibleAgents}
-          storageNamespace={activeFloor.id}
+          storageNamespace={departmentViews.activeId === ALL_DEPARTMENTS
+            ? activeFloor.id : `department-${departmentViews.activeId}`}
           layoutPreset="office"
           officeCenterSignal={officeCameraCenterSignal}
           animationState={officeAnimationState}
