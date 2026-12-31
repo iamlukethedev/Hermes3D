@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { GatewayClient } from "@/lib/gateway/GatewayClient";
+import { appendPackagedSkillsToMarketplace } from "@/lib/skills/catalog";
 import { installSkill, loadAgentSkillStatus, updateSkill } from "@/lib/skills/types";
 
 describe("skills gateway client", () => {
@@ -18,6 +19,32 @@ describe("skills gateway client", () => {
 
     expect(client.call).toHaveBeenCalledWith("skills.status", { agentId: "agent-1" });
     expect(result).toBe(report);
+  });
+
+  it("keeps partial skill identities safe for office and marketplace lookups", async () => {
+    const skills = [
+      { name: "todo" },
+      { skillKey: "task-manager" },
+      {},
+      { name: "SoundHermes", skillKey: "soundhermes" },
+      { name: null, skillKey: 42, disabled: true },
+    ];
+    const client = {
+      call: vi.fn(async () => ({ workspaceDir: "/tmp/agent-1", skills })),
+    } as unknown as GatewayClient;
+
+    const report = await loadAgentSkillStatus(client, "agent-1");
+    const marketplace = appendPackagedSkillsToMarketplace(report.skills);
+
+    expect(report.skills).toEqual([
+      { name: "todo", skillKey: "" },
+      { name: "", skillKey: "task-manager" },
+      { name: "", skillKey: "" },
+      skills[3],
+      { name: "", skillKey: "", disabled: true },
+    ]);
+    expect(marketplace.filter((skill) => skill.skillKey === "task-manager")).toHaveLength(1);
+    expect(marketplace.find((skill) => skill.name.trim() === "SoundHermes")).toBe(skills[3]);
   });
 
   it("repairs root workspace reports using agent file provenance", async () => {
