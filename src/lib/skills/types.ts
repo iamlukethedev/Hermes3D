@@ -163,14 +163,29 @@ export const resolveWorkspaceFromAgentFiles = async (
   return null;
 };
 
+// Some gateways omit one identifier. Office lookups can still match the other.
+const normalizeSkillIdentity = (skill: SkillStatusEntry): SkillStatusEntry => {
+  if (typeof skill.name === "string" && typeof skill.skillKey === "string") {
+    return skill;
+  }
+  return {
+    ...skill,
+    name: typeof skill.name === "string" ? skill.name : "",
+    skillKey: typeof skill.skillKey === "string" ? skill.skillKey : "",
+  };
+};
+
 export const loadAgentSkillStatus = async (
   client: GatewayClient,
   agentId: string
 ): Promise<SkillStatusReport> => {
   const resolvedAgentId = resolveAgentId(agentId);
-  const report = await client.call<SkillStatusReport>("skills.status", {
+  const response = await client.call<SkillStatusReport>("skills.status", {
     agentId: resolvedAgentId,
   });
+  const report = response.skills?.length
+    ? { ...response, skills: response.skills.map(normalizeSkillIdentity) }
+    : response;
   const workspaceDir = report.workspaceDir?.trim() ?? "";
   if (!workspaceDir || !isLikelyRootWorkspace(workspaceDir)) {
     return report;

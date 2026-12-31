@@ -41,6 +41,7 @@ Shared domain logic, adapters, and pure helpers.
 - `src/lib/office`: office intent parsing, animation trigger derivation, desk monitor helpers, janitor reset logic, builder schema, and related office domain code.
 - `src/lib/studio`: local Studio settings persistence and the client coordinator.
 - Other areas such as `text`, `cron`, `skills`, `ssh`, and `avatars` hold reusable cross-feature logic.
+- `src/lib/skills/types.ts`: `loadAgentSkillStatus` treats missing or non-string skill names and keys as empty strings so office and marketplace lookups can use the remaining identifier.
 
 If a module is reused by more than one feature or represents a stable domain contract, it probably belongs in `src/lib`.
 
